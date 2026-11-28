@@ -254,7 +254,7 @@ while ((Get-Date) -lt $deadline) {
             exit 0
         }
         if ($result -match '^ERROR ') {
-            if (Test-Path -LiteralPath $Target) { Start-Process -FilePath $Target }
+            # A failed rollback may leave a partial EXE. Do not start it automatically.
             Add-Type -AssemblyName System.Windows.Forms
             [System.Windows.Forms.MessageBox]::Show(
                 "Обновление не установлено. Проверьте журнал: $LogPath",
@@ -287,10 +287,10 @@ def launch_updater(package: Path, release: ReleaseUpdate) -> Path:
         "-ExpectedHash", release.sha256, "-ParentPid", str(os.getpid()),
         "-LogPath", str(log)
     ])
-    result = ctypes.windll.shell32.ShellExecuteW(
-        None, "runas", "powershell.exe", args, str(updater_dir), 1
-    )
-    if result <= 32:
+    shell_execute = ctypes.windll.shell32.ShellExecuteW
+    shell_execute.restype = ctypes.c_void_p
+    result = shell_execute(None, "runas", "powershell.exe", args, str(updater_dir), 1)
+    if not result or result <= 32:
         raise OSError(f"Не удалось запустить обновление (код {result}); старый EXE не изменён")
     # This process is created without elevation, so DPAPI and the GUI user are preserved.
     # If the watcher cannot start, the update still proceeds; user may reopen GUI manually.
