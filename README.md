@@ -1,4 +1,4 @@
-# 1C Backup Manager v5.5.0
+# 1C Backup Manager v5.6.0 (in development)
 
 Windows backup manager for **1C:Enterprise 8.x**, **Microsoft SQL Server**, and **files/directories**.
 
@@ -6,9 +6,19 @@ Windows backup manager for **1C:Enterprise 8.x**, **Microsoft SQL Server**, and 
 
 > **Release status:** This is the source code distribution. Windows binaries are built by the GitHub Actions workflow in this repository. A released EXE is a build artifact, not evidence of a successful production backup: test each job and verify that it can be restored.
 
+## v5.6.0: updates from GitHub Releases (pending publication)
+
+The GUI checks for a newer stable GitHub Release without blocking startup. Use **Service → Check for updates** for a manual check. It displays the latest version and changelog, then waits for explicit confirmation. No downloads or installations happen automatically.
+
+The app downloads only the named Windows EXE asset and verifies its SHA-256 digest (or release SHA256SUMS). A separate elevated PowerShell process waits for the GUI to exit, gracefully stops the Windows service if running, and replaces **only the EXE**. On failure it tries to restore the previous EXE; the old binary is retained as 1CBackupManager.exe.rollback.
+
+Settings, DPAPI secrets, schedules, logs, tasks and backup archives are not changed. Update is blocked while a GUI backup job is running. Installation requires a PyInstaller one-file Windows EXE named 1CBackupManager.exe and an administrator approval; source/onedir builds are not supported. Service and GUI must use the same EXE path. First test on a non-production computer.
+
+To publish v5.6.0 after merging this PR, create Git tag v5.6.0 on the merged commit or publish via the Actions workflow. Subsequent versions must update both VERSION and APP_VERSION and publish a new matching tag, not merely push to main.
+
 ## v5.4.1: verified IIS backup run (restore still pending)
 
-[Latest release v5.5.0](https://github.com/deker1176/1c-backup-manager/releases/tag/v5.4.1) · [Download Windows EXE](https://github.com/deker1176/1c-backup-manager/releases/download/v5.4.1/1CBackupManager.exe)
+[Published release v5.5.0](https://github.com/deker1176/1c-backup-manager/releases/tag/v5.5.0) · [Download Windows EXE](https://github.com/deker1176/1c-backup-manager/releases/download/v5.5.0/1CBackupManager.exe)
 
 On November 23, 2026, a real Windows file-based 1C infobase (C:\Base\unf) was backed up through an IIS publication sharing DefaultAppPool. The manager detected the publication, registered emergency restoration, confirmed the pool was Stopped in 45 seconds, copied the infobase while holding an exclusive file handle, restarted IIS **before** DumpIB, and produced a .dt with SHA-256 and journal (result: ok). The user confirmed the web service was working again afterward.
 
@@ -30,6 +40,7 @@ Manual backup requests now queue in the GUI, while the Windows service executes 
 - MS SQL Server backup (`.bak`) and file/folder backup jobs.
 - Optional ZIP / 7z compression, local retention, FTP / FTPS upload.
 - Windows service scheduler and desktop GUI with a system tray icon.
+- Optional stable GitHub Releases update checking, hash verification and EXE replacement.
 - Scheduled jobs and on-demand runs; status and logs.
 - Notifications via SMTP, Telegram Bot API, and MAX Bot API.
 - Import infobases from `ibases.v8i`; Russian/English GUI.
@@ -61,7 +72,7 @@ The [Build Windows EXE](.github/workflows/build-windows.yml) workflow:
 - saves `1CBackupManager-windows` as an Actions artifact on each push to `main`;
 - publishes binaries to **Releases** when triggered by tag `v*` or manually with **Publish GitHub Release = true**.
 
-To publish a future release manually: **Actions → Build Windows EXE → Run workflow → Publish GitHub Release**, and choose the new version tag. The release will be published only after the checks and Windows build succeed. GitHub Actions needs permission to write repository contents for creating Releases.
+For each release, VERSION and APP_VERSION must match the new tag (for example 5.7.0 / v5.7.0). To publish a future release manually: **Actions → Build Windows EXE → Run workflow → Publish GitHub Release**, and choose the new version tag. The release will be published only after the checks and Windows build succeed. GitHub Actions needs permission to write repository contents for creating Releases.
 
 ## Security
 
