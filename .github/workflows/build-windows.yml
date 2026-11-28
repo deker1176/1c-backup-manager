@@ -70,13 +70,20 @@ jobs:
       - name: Test IIS maintenance on Windows
         shell: pwsh
         run: |
-          python -m pytest -q test_v50.py test_v52.py test_v53.py test_v54.py test_v541.py test_v55.py
+          python -m pytest -q test_v50.py test_v52.py test_v53.py test_v54.py test_v541.py test_v55.py test_updates.py
 
-      - name: Validate VERSION and APP_VERSION
+()=>String.raw`      - name: Validate VERSION and APP_VERSION
         shell: pwsh
         run: |
           $version = (Get-Content 'VERSION' -Raw).Trim()
-          if ($version -notmatch '^\d+\.\d+\.\d+        shell: pwsh
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid VERSION: $version" }
+          $source = Get-Content 'onec_backup_manager.py' -Raw
+          if ($source -notmatch ('(?m)^APP_VERSION = "' + [regex]::Escape($version) + '"\s*$')) {
+            throw "APP_VERSION does not match VERSION $version"
+          }
+
+      - name: Build EXE
+`        shell: pwsh
         run: |
           python -m PyInstaller `
             --noconfirm `
@@ -139,153 +146,6 @@ jobs:
           $tag = if ($env:EVENT_NAME -eq 'workflow_dispatch') { $env:MANUAL_TAG } else { $env:REF_NAME }
           $version = (Get-Content 'VERSION' -Raw).Trim()
           if ($tag -ne "v$version") { throw "Release tag $tag must match VERSION v$version" }
-          $notes = "1C Backup Manager $tag - Windows x64 build. Test restore before production use. SHA256SUMS included."
-          gh release view $tag --json name *> $null
-          if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag 'dist/1CBackupManager.exe' 'dist/SHA256SUMS.txt' --clobber
-          } else {
-            gh release create $tag 'dist/1CBackupManager.exe' 'dist/SHA256SUMS.txt' --target "$env:GITHUB_SHA" --title "1C Backup Manager $tag" --notes "$notes"
-          }
-          if ($LASTEXITCODE -ne 0) { throw "GitHub release upload failed ($LASTEXITCODE)" }
-) { throw "Invalid VERSION: $version" }
-          $source = Get-Content 'onec_backup_manager.py' -Raw
-          if ($source -notmatch ('(?m)^APP_VERSION = "' + [regex]::Escape($version) + '"\s*        shell: pwsh
-        run: |
-          python -m PyInstaller `
-            --noconfirm `
-            --clean `
-            --onefile `
-            --windowed `
-            --name 1CBackupManager `
-            --hidden-import=win32timezone `
-            --hidden-import=backup_extensions `
-            --hidden-import=backup_browser `
-            --hidden-import=classic_gui `
-            --hidden-import=effector_gui `
-            --hidden-import=app_updates `
-            --hidden-import=ui_locale `
-            --hidden-import=task_runtime `
-            --hidden-import=tray_support `
-            --hidden-import=single_instance `
-            --hidden-import=service_status `
-            --hidden-import=report_delivery `
-            --hidden-import=onec_tasks_8 `
-            --hidden-import=file_session_control `
-            --hidden-import=file_lock_diagnostics `
-            --hidden-import=iis_maintenance `
-            --hidden-import=web_maintenance `
-            --hidden-import=run_journal `
-            --hidden-import=ibases_import `
-            --hidden-import=pyodbc `
-            --collect-all=pystray `
-            --collect-all=PIL `
-            --collect-all=py7zr `
-            onec_backup_manager.py
-          if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed ($LASTEXITCODE)" }
-          if (-not (Test-Path 'dist/1CBackupManager.exe')) { throw 'EXE was not produced' }
-
-      - name: Create SHA256SUMS
-        shell: pwsh
-        run: |
-          $hash = (Get-FileHash -Algorithm SHA256 'dist/1CBackupManager.exe').Hash.ToLowerInvariant()
-          "$hash  1CBackupManager.exe" | Set-Content -Path 'dist/SHA256SUMS.txt' -Encoding utf8
-
-      - name: Upload EXE as an Actions artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: 1CBackupManager-windows
-          path: |
-            dist/1CBackupManager.exe
-            dist/SHA256SUMS.txt
-          if-no-files-found: error
-          retention-days: 90
-
-      - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release) || (github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release]'))
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT_NAME: ${{ github.event_name }}
-          REF_NAME: ${{ github.ref_name }}
-          MANUAL_TAG: ${{ inputs.version_tag }}
-        run: |
-          $tag = if ($env:EVENT_NAME -eq 'workflow_dispatch') { $env:MANUAL_TAG } elseif ($env:REF_NAME -eq 'main') { 'v5.5.0' } else { $env:REF_NAME }
-          if ($tag -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw "Invalid release tag: $tag" }
-          $notes = "1C Backup Manager $tag - Windows x64 build. Test restore before production use. SHA256SUMS included."
-          gh release view $tag --json name *> $null
-          if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag 'dist/1CBackupManager.exe' 'dist/SHA256SUMS.txt' --clobber
-          } else {
-            gh release create $tag 'dist/1CBackupManager.exe' 'dist/SHA256SUMS.txt' --target "$env:GITHUB_SHA" --title "1C Backup Manager $tag" --notes "$notes"
-          }
-          if ($LASTEXITCODE -ne 0) { throw "GitHub release upload failed ($LASTEXITCODE)" }
-)) {
-            throw "APP_VERSION does not match VERSION $version"
-          }
-
-      - name: Build EXE
-        shell: pwsh
-        run: |
-          python -m PyInstaller `
-            --noconfirm `
-            --clean `
-            --onefile `
-            --windowed `
-            --name 1CBackupManager `
-            --hidden-import=win32timezone `
-            --hidden-import=backup_extensions `
-            --hidden-import=backup_browser `
-            --hidden-import=classic_gui `
-            --hidden-import=effector_gui `
-            --hidden-import=app_updates `
-            --hidden-import=ui_locale `
-            --hidden-import=task_runtime `
-            --hidden-import=tray_support `
-            --hidden-import=single_instance `
-            --hidden-import=service_status `
-            --hidden-import=report_delivery `
-            --hidden-import=onec_tasks_8 `
-            --hidden-import=file_session_control `
-            --hidden-import=file_lock_diagnostics `
-            --hidden-import=iis_maintenance `
-            --hidden-import=web_maintenance `
-            --hidden-import=run_journal `
-            --hidden-import=ibases_import `
-            --hidden-import=pyodbc `
-            --collect-all=pystray `
-            --collect-all=PIL `
-            --collect-all=py7zr `
-            onec_backup_manager.py
-          if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed ($LASTEXITCODE)" }
-          if (-not (Test-Path 'dist/1CBackupManager.exe')) { throw 'EXE was not produced' }
-
-      - name: Create SHA256SUMS
-        shell: pwsh
-        run: |
-          $hash = (Get-FileHash -Algorithm SHA256 'dist/1CBackupManager.exe').Hash.ToLowerInvariant()
-          "$hash  1CBackupManager.exe" | Set-Content -Path 'dist/SHA256SUMS.txt' -Encoding utf8
-
-      - name: Upload EXE as an Actions artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: 1CBackupManager-windows
-          path: |
-            dist/1CBackupManager.exe
-            dist/SHA256SUMS.txt
-          if-no-files-found: error
-          retention-days: 90
-
-      - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release) || (github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[release]'))
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT_NAME: ${{ github.event_name }}
-          REF_NAME: ${{ github.ref_name }}
-          MANUAL_TAG: ${{ inputs.version_tag }}
-        run: |
-          $tag = if ($env:EVENT_NAME -eq 'workflow_dispatch') { $env:MANUAL_TAG } elseif ($env:REF_NAME -eq 'main') { 'v5.5.0' } else { $env:REF_NAME }
-          if ($tag -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw "Invalid release tag: $tag" }
           $notes = "1C Backup Manager $tag - Windows x64 build. Test restore before production use. SHA256SUMS included."
           gh release view $tag --json name *> $null
           if ($LASTEXITCODE -eq 0) {
