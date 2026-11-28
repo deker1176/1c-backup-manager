@@ -206,7 +206,7 @@ try {
         Start-Service -Name 'OneCBackupManager' -ErrorAction Stop
         (Get-Service -Name 'OneCBackupManager').WaitForStatus('Running', [TimeSpan]::FromSeconds(60))
     }
-    Start-Process -FilePath $Target -ErrorAction Stop
+    # The GUI is relaunched by a non-elevated watcher under the original user.
     ("OK " + (Get-Date -Format o)) | Out-File -LiteralPath $LogPath -Encoding utf8
     Remove-Item -LiteralPath $Package -Force -ErrorAction SilentlyContinue
     exit 0
@@ -214,6 +214,12 @@ try {
     $errorText = $_.Exception.ToString()
     if ($moved) {
         try {
+            # Never roll back an EXE while the newly started service still holds it.
+            if ($wasRunning -and (Get-Service -Name 'OneCBackupManager').Status -eq 'Running') {
+                Stop-Service -Name 'OneCBackupManager' -ErrorAction Stop
+                (Get-Service -Name 'OneCBackupManager').WaitForStatus(
+                    'Stopped', [TimeSpan]::FromMinutes(15))
+            }
             if (Test-Path -LiteralPath $Target) { Remove-Item -LiteralPath $Target -Force }
             Move-Item -LiteralPath $backup -Destination $Target -ErrorAction Stop
         } catch { $errorText += "; ROLLBACK FAILED: " + $_.Exception.ToString() }
@@ -232,6 +238,34 @@ try {
 '''
 
 
+
+# Launched by the original (non-elevated) GUI to preserve its Windows identity.
+RESTART_PS1 = r'''
+param(
+    [Parameter(Mandatory=$true)][string]$Target,
+    [Parameter(Mandatory=$true)][string]$LogPath
+)
+$deadline = (Get-Date).AddMinutes(20)
+while ((Get-Date) -lt $deadline) {
+    if (Test-Path -LiteralPath $LogPath) {
+        $result = Get-Content -LiteralPath $LogPath -Raw -ErrorAction SilentlyContinue
+        if ($result -match '^OK ') {
+            Start-Process -FilePath $Target
+            exit 0
+        }
+        if ($result -match '^ERROR ') {
+            if (Test-Path -LiteralPath $Target) { Start-Process -FilePath $Target }
+            Add-Type -AssemblyName System.Windows.Forms
+            [System.Windows.Forms.MessageBox]::Show(
+                "Обновление не установлено. Проверьте журнал: $LogPath",
+                '1C Backup Manager', 'OK', 'Error') | Out-Null
+            exit 1
+        }
+    }
+    Start-Sleep -Seconds 2
+}
+'''
+
 def launch_updater(package: Path, release: ReleaseUpdate) -> Path:
     """Ask Windows for elevation and start the external updater. Returns its log path."""
     if os.name != "nt" or not getattr(sys, "frozen", False):
@@ -243,8 +277,10 @@ def launch_updater(package: Path, release: ReleaseUpdate) -> Path:
         raise FileNotFoundError("Загруженное обновление не найдено")
     updater_dir = package.parent
     script = updater_dir / "apply_update.ps1"
+    watcher = updater_dir / "restart_gui.ps1"
     log = updater_dir / "update_result.log"
     script.write_text(UPDATER_PS1, encoding="utf-8-sig")
+    watcher.write_text(RESTART_PS1, encoding="utf-8-sig")
     args = subprocess.list2cmdline([
         "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
         "-File", str(script), "-Target", str(target), "-Package", str(package),
@@ -256,6 +292,16 @@ def launch_updater(package: Path, release: ReleaseUpdate) -> Path:
     )
     if result <= 32:
         raise OSError(f"Не удалось запустить обновление (код {result}); старый EXE не изменён")
+    # This process is created without elevation, so DPAPI and the GUI user are preserved.
+    # If the watcher cannot start, the update still proceeds; user may reopen GUI manually.
+    try:
+        subprocess.Popen([
+            "powershell.exe", "-NoProfile", "-NonInteractive",
+            "-ExecutionPolicy", "Bypass", "-File", str(watcher),
+            "-Target", str(target), "-LogPath", str(log),
+        ], cwd=str(updater_dir), creationflags=0x08000000)
+    except OSError:
+        pass
     return log
 
 
