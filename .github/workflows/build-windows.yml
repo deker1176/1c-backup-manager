@@ -72,7 +72,7 @@ jobs:
         run: |
           python -m pytest -q test_v50.py test_v52.py test_v53.py test_v54.py test_v541.py test_v55.py test_updates.py
 
-()=>String.raw`      - name: Validate VERSION and APP_VERSION
+      - name: Validate VERSION and APP_VERSION
         shell: pwsh
         run: |
           $version = (Get-Content 'VERSION' -Raw).Trim()
@@ -83,7 +83,7 @@ jobs:
           }
 
       - name: Build EXE
-`        shell: pwsh
+        shell: pwsh
         run: |
           python -m PyInstaller `
             --noconfirm `
