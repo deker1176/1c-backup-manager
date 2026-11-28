@@ -318,6 +318,7 @@ class UpdateController:
         self.dialog = None
         self.status = None
         self.install_button = None
+        self.later_button = None
         self.root.after(200, self._drain)
         self.root.after(2500, lambda: self.check(silent=True))
 
@@ -345,6 +346,7 @@ class UpdateController:
         window.geometry("600x410")
         window.minsize(480, 320)
         window.transient(self.root)
+        window.protocol("WM_DELETE_WINDOW", self._close_dialog)
         ttk.Label(window, text=f"Доступна версия {info.version} (установлена {self.version})",
                   font=("Segoe UI", 12, "bold")).pack(anchor="w", padx=16, pady=(16, 8))
         ttk.Label(window, text="Что нового в релизе:").pack(anchor="w", padx=16)
@@ -360,7 +362,15 @@ class UpdateController:
         self.install_button = ttk.Button(buttons, text="Скачать и установить",
                                          command=lambda: self._download(info))
         self.install_button.pack(side="left")
-        ttk.Button(buttons, text="Позже", command=window.destroy).pack(side="right")
+        self.later_button = ttk.Button(buttons, text="Позже", command=self._close_dialog)
+        self.later_button.pack(side="right")
+
+    def _close_dialog(self):
+        if self.downloading:
+            messagebox.showinfo("Обновление", "Дождитесь завершения загрузки.", parent=self.root)
+            return
+        if self.dialog and self.dialog.winfo_exists():
+            self.dialog.destroy()
 
     def _download(self, info: ReleaseUpdate):
         if self.downloading:
@@ -381,6 +391,7 @@ class UpdateController:
             return
         self.downloading = True
         self.install_button.configure(state="disabled")
+        self.later_button.configure(state="disabled")
         self.status.set("Скачивание обновления...")
 
         def progress(received, total):
@@ -417,6 +428,8 @@ class UpdateController:
                     self.downloading = False
                     if self.install_button and self.install_button.winfo_exists():
                         self.install_button.configure(state="normal")
+                    if self.later_button and self.later_button.winfo_exists():
+                        self.later_button.configure(state="normal")
                     messagebox.showerror("Ошибка обновления", value, parent=self.root)
                 elif event == "ready":
                     self.downloading = False
@@ -426,6 +439,8 @@ class UpdateController:
                                                parent=self.root)
                         if self.install_button and self.install_button.winfo_exists():
                             self.install_button.configure(state="normal")
+                        if self.later_button and self.later_button.winfo_exists():
+                            self.later_button.configure(state="normal")
                         continue
                     try:
                         log = launch_updater(value, extra)
@@ -433,6 +448,8 @@ class UpdateController:
                         shutil.rmtree(value.parent, ignore_errors=True)
                         if self.install_button and self.install_button.winfo_exists():
                             self.install_button.configure(state="normal")
+                        if self.later_button and self.later_button.winfo_exists():
+                            self.later_button.configure(state="normal")
                         messagebox.showerror("Ошибка запуска обновления", str(exc), parent=self.root)
                         continue
                     messagebox.showinfo(
