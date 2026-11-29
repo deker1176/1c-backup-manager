@@ -22,6 +22,7 @@ from classic_gui import (ScrollablePage, InfobaseImportDialog, SettingsDialog,
 from ibases_import import Infobase, item_to_job
 from tray_support import TrayController, available as tray_available
 from service_status import query_service_state, service_labels
+from app_updates import UpdateController
 from ui_locale import tr, source_value, translate_widgets
 
 
@@ -1402,6 +1403,10 @@ def create_app_class(backend):
             self.after(200, self.poll)
             self.after(250, self.poll_tray)
             self.after(5000, self.periodic)
+            self.updater = UpdateController(self, backend.APP_VERSION, self._update_blocked, self.exit_app)
+
+        def _update_blocked(self):
+            return bool((self.worker and self.worker.is_alive()) or self.pending_works)
 
         def style(self):
             st = ttk.Style(self)
@@ -1417,6 +1422,7 @@ def create_app_class(backend):
             svc.add_command(label="Параметры программы...", command=self.open_settings)
             svc.add_command(label="Управление хранилищами...", command=self.open_profiles)
             svc.add_command(label="Импорт баз 1С...", command=self.import_bases)
+            svc.add_command(label="Проверить обновления...", command=lambda: self.updater.check())
             svc.add_separator()
             svc.add_command(label="Установить/обновить службу", command=lambda: self.service_command("install"))
             svc.add_command(label="Запустить службу", command=lambda: self.service_command("start"))
@@ -1542,6 +1548,7 @@ def create_app_class(backend):
             self.agent_status_label = ttk.Label(status, textvariable=self.agent_status, foreground="#52677b")
             self.agent_status_label.pack(side="left", padx=20)
             ttk.Label(status, textvariable=self.service_status).pack(side="left", padx=12)
+            ttk.Label(status, text=f"v{self.backend.APP_VERSION}").pack(side="right", padx=12)
             ttk.Label(status, text="Telegram: @dek76", foreground="#2367a0", cursor="hand2").pack(side="right")
 
         def _index(self):

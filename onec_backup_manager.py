@@ -42,7 +42,7 @@ from backup_extensions import (
 )
 
 APP_NAME = "1C Backup Manager"
-APP_VERSION = "5.5"
+APP_VERSION = "5.6.0"
 CONTACT_TELEGRAM = "@dek76"
 CONFIG_NAME = "config.json"
 SECRETS_NAME = "secrets.dat"
@@ -1416,6 +1416,8 @@ def scheduler_loop(stop_checker, logger=service_log):
             due.sort(key=lambda x: normalize_time_hhmm(x.get("schedule_time", "")) or "99:99")
 
             for db in due:
+                if stop_checker():
+                    break  # Graceful service stop: finish active job, do not start the next.
                 try:
                     logger(f"Scheduled backup start: {db.get('name')} at {db.get('schedule_time')}")
                     execute_job(cfg, sec, db, logger, scheduled=True)

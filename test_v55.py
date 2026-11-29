@@ -154,4 +154,4 @@ def test_manual_gui_queue_and_archives_actions_are_wired():
     assert 'find_backup_artifacts' in text
     assert 'restore_dt_as_test_infobase' in text
     assert 'Восстановить в тестовую базу' in text
-    assert APP_VERSION == "5.5"
+    assert tuple(map(int, APP_VERSION.split("."))) >= (5, 5, 0)

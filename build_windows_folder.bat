@@ -32,6 +32,7 @@ py -3 -m PyInstaller ^
   --hidden-import=backup_extensions ^
   --hidden-import=classic_gui ^
   --hidden-import=effector_gui ^
+  --hidden-import=app_updates ^
   --hidden-import=ui_locale ^
   --hidden-import=task_runtime ^
   --hidden-import=tray_support ^
